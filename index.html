@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Breaker Arena</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <style>
+        :root {
+            --bg-color-start: #E0E7FF;
+            --bg-color-end: #F3E8FF;
+            --primary-gradient-start: #8E2DE2;
+            --primary-gradient-end: #4A00E0;
+            --accent-color: #56CCF2;
+            --hint-color: #FF8C00;
+            --timer-color: #d90429;
+            --text-color: #333;
+            --card-bg: rgba(255, 255, 255, 0.85);
+            --shadow-color: rgba(0, 0, 0, 0.1);
+            --green-dot: #27AE60;
+            --yellow-dot: #F2C94C;
+            --gray-dot: #E0E0E0;
+        }
+        
+        body[data-theme="sunset"] {
+            --bg-color-start: #FFDAB9;
+            --bg-color-end: #FFE4E1;
+            --primary-gradient-start: #FF8C00;
+            --primary-gradient-end: #FF4500;
+            --accent-color: #FF6347;
+            --hint-color: #32CD32;
+        }
+
+        body[data-theme="ocean"] {
+            --bg-color-start: #B2FEFA;
+            --bg-color-end: #B2FEFA;
+            --primary-gradient-start: #00C9FF;
+            --primary-gradient-end: #92FE9D;
+            --accent-color: #1E90FF;
+            --hint-color: #FF69B4;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        @keyframes background-pan {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        @keyframes bg-pulse-green {
+            0% { background-color: transparent; }
+            50% { background-color: rgba(39, 174, 96, 0.1); }
+            100% { background-color: transparent; }
+        }
+        
+        @keyframes bg-pulse-red {
+            0% { background-color: transparent; }
+            50% { background-color: rgba(217, 4, 41, 0.05); }
+            100% { background-color: transparent; }
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, var(--bg-color-start), var(--bg-color-end));
+            background-size: 200% 200%;
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            animation: background-pan 15s ease-in-out infinite;
+            position: relative;
+        }
+        
+        .background-feedback {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+        .background-feedback.green { animation: bg-pulse-green 1s ease-out; }
+        .background-feedback.red { animation: bg-pulse-red 1s ease-out; }
+
+        .container {
+            width: 100%;
+            max-width: 550px;
+            transition: transform 0.3s ease-in-out;
+        }
+        
+        .container.shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 24px;
+            box-shadow: 0 10px 30px var(--shadow-color);
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            position: relative;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, var(--primary-gradient-start), var(--primary-gradient-end));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .header p {
+            text-align: center;
+            margin-bottom: 25px;
+            font-weight: 600;
+            color: #777;
+        }
+
+        .main-menu, .difficulty-selector, .challenge-selector, .settings-menu, .game-area {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .difficulty-selector, .challenge-selector, .settings-menu, .game-area {
+            display: none; /* Hidden by default */
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .back-button {
+            margin-top: 15px;
+            background: #ddd !important;
+            color: #555 !important;
+            box-shadow: none !important;
+            border: none !important;
+        }
+        
+        .settings-button {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+        }
+        .settings-button svg {
+            width: 28px;
+            height: 28px;
+            fill: #aaa;
+            transition: all 0.3s ease;
+        }
+        .settings-button:hover svg {
+            fill: #333;
+            transform: rotate(45deg);
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 12px;
+        }
+        .game-info span {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        #attempts-left {
+            color: var(--primary-gradient-end);
+        }
+        #timer {
+            color: var(--timer-color);
+            font-weight: 700;
+            display: none; /* Hidden by default */
+        }
+        
+        .history-panels {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .panel .panel-title {
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .scroll-box {
+            height: 200px;
+            overflow-y: auto;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.02);
+            border-radius: 12px;
+            border: 1px solid #eee;
+        }
+        
+        .scroll-box::-webkit-scrollbar { width: 6px; }
+        .scroll-box::-webkit-scrollbar-track { background: #f1f1f1; }
+        .scroll-box::-webkit-scrollbar-thumb { background: #ccc; border-radius: 6px; }
+        .scroll-box::-webkit-scrollbar-thumb:hover { background: #aaa; }
+
+        .guess-row {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            animation: slideIn 0.5s ease-out;
+        }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+
+        .guess-digits {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 5px;
+        }
+        .guess-digit-item {
+            font-size: 1.8rem;
+            font-weight: 600;
+            color: #555;
+        }
+        .guess-feedback {
+            display: flex;
+            justify-content: space-around;
+        }
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: var(--gray-dot);
+            transform: scale(0);
+            animation: popIn 0.3s ease-out forwards;
+        }
+        @keyframes popIn {
+            to { transform: scale(1); }
+        }
+        .dot.green { background-color: var(--green-dot); }
+        .dot.yellow { background-color: var(--yellow-dot); }
+        
+        .clue-item {
+            padding: 10px;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--primary-gradient-start);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            animation: fadeIn 0.5s ease-out;
+        }
+        .clue-item.hint {
+            color: var(--hint-color);
+            border-left: 4px solid var(--hint-color);
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        .input-area { display: flex; gap: 15px; margin-bottom: 20px; }
+        #guess-input {
+            flex-grow: 1;
+            min-width: 0;
+            padding: 15px;
+            font-size: 1.5rem;
+            font-family: 'Poppins', sans-serif;
+            font-weight: 600;
+            background-color: #fff;
+            border: 2px solid #E0E0E0;
+            color: var(--text-color);
+            border-radius: 12px;
+            text-align: center;
+            letter-spacing: 10px;
+            transition: all 0.3s ease-in-out;
+        }
+        #guess-input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 4px rgba(86, 204, 242, 0.3);
+        }
+
+        .action-button {
+            padding: 15px 25px;
+            font-size: 1.1rem;
+            font-family: 'Poppins', sans-serif;
+            font-weight: 600;
+            text-transform: uppercase;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease-in-out;
+            color: #fff;
+            background: linear-gradient(45deg, var(--primary-gradient-start), var(--primary-gradient-end));
+            box-shadow: 0 4px 15px rgba(74, 0, 224, 0.3);
+        }
+        .action-button:hover:not(:disabled) {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(74, 0, 224, 0.4);
+        }
+        .action-button:disabled {
+            background: #ccc;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .game-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        #hint-button {
+            background: linear-gradient(45deg, var(--hint-color), #ffc107);
+            box-shadow: 0 4px 15px rgba(255, 140, 0, 0.4);
+        }
+
+        #main-menu-btn {
+            background: #fff;
+            color: var(--primary-gradient-start);
+            border: 2px solid var(--primary-gradient-start);
+            box-shadow: none;
+        }
+        #main-menu-btn:hover { background: var(--primary-gradient-start); color: #fff; }
+
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.4); backdrop-filter: blur(5px); justify-content: center; align-items: center; animation: fadeIn 0.3s; }
+        .modal-content { background: #fff; border-radius: 24px; text-align: center; width: 90%; max-width: 400px; padding: 40px; box-shadow: 0 10px 30px var(--shadow-color); }
+        .modal-content h2 { font-size: 2.5rem; margin-bottom: 15px; background: linear-gradient(45deg, var(--primary-gradient-start), var(--primary-gradient-end)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .modal-content p { font-size: 1.2rem; margin-bottom: 15px; }
+        #modal-code { font-size: 2.2rem; letter-spacing: 8px; color: #fff; background: linear-gradient(45deg, var(--green-dot), var(--accent-color)); padding: 10px 15px; border-radius: 8px; display: inline-block; margin-bottom: 20px; }
+        #score-display { font-weight: 600; color: #555; margin-bottom: 20px; }
+        
+        .confetti-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 999;
+        }
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: var(--accent-color);
+            opacity: 0;
+            animation: confetti-fall 3s ease-out forwards;
+        }
+        @keyframes confetti-fall {
+            0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="background-feedback" id="background-feedback"></div>
+    <div class="confetti-container" id="confetti-container"></div>
+
+    <div class="container" id="container">
+        <div class="card">
+            <header class="header">
+                <h1>Code Breaker</h1>
+                <p id="header-subtitle">Welcome, Agent</p>
+            </header>
+            
+            <button class="settings-button" id="settings-btn">
+                <svg viewBox="0 0 24 24"><path d="M19.4,12.5c0.2-0.5,0.2-1,0-1.5l1.7-1.3c0.4-0.3,0.5-0.9,0.2-1.3l-1.5-2.6c-0.2-0.4-0.8-0.5-1.2-0.3l-2,0.8 c-0.4-0.3-0.9-0.6-1.4-0.8L14.2,3c-0.1-0.5-0.5-0.8-1-0.8h-3C9.7,2.2,9.2,2.5,9.2,3L8.6,4.8C8.1,5,7.7,5.3,7.2,5.5l-2-0.8 c-0.4-0.2-1,0-1.2,0.3L2.5,7.6C2.2,8,2.3,8.5,2.7,8.8l1.7,1.3c-0.2,0.5-0.2,1,0,1.5L2.7,13c-0.4,0.3-0.5,0.9-0.2,1.3l1.5,2.6 c0.2,0.4,0.8,0.5,1.2,0.3l2-0.8c0.4,0.3,0.9,0.6,1.4,0.8l0.6,1.8c0.1,0.5,0.5,0.8,1,0.8h3c0.5,0,1-0.4,1-0.8l0.6-1.8 c0.5-0.2,1-0.5,1.4-0.8l2,0.8c0.4,0.2,1,0,1.2-0.3l1.5-2.6c0.2-0.4,0.1-0.9-0.2-1.3L19.4,12.5z M12,15.2c-1.8,0-3.2-1.4-3.2-3.2 s1.4-3.2,3.2-3.2s3.2,1.4,3.2,3.2S13.8,15.2,12,15.2z"/></svg>
+            </button>
+
+            <div class="main-menu" id="main-menu">
+                <div class="menu-buttons">
+                    <button class="action-button" id="daily-challenge-btn">Daily Challenge</button>
+                    <button class="action-button" id="classic-game-btn">Classic Game</button>
+                    <button class="action-button" id="challenge-mode-btn">Challenge Modes</button>
+                </div>
+            </div>
+
+            <div class="difficulty-selector" id="difficulty-selector">
+                <div class="menu-buttons">
+                    <button class="action-button" data-difficulty="easy">Easy</button>
+                    <button class="action-button" data-difficulty="normal">Normal</button>
+                    <button class="action-button" data-difficulty="hard">Hard</button>
+                    <button class="action-button back-button" data-target="main-menu">Back</button>
+                </div>
+            </div>
+            
+            <div class="challenge-selector" id="challenge-selector">
+                 <div class="menu-buttons">
+                    <button class="action-button" data-mode="timed">Timed Mode</button>
+                    <button class="action-button" data-mode="minimal">Minimal Clues</button>
+                    <button class="action-button" data-mode="mastermind">Mastermind</button>
+                    <button class="action-button back-button" data-target="main-menu">Back</button>
+                </div>
+            </div>
+            
+            <div class="settings-menu" id="settings-menu">
+                 <div class="menu-buttons">
+                    <p class="panel-title">Themes</p>
+                    <button class="action-button" data-theme="default">Playful Purple</button>
+                    <button class="action-button" data-theme="sunset">Sunset Orange</button>
+                    <button class="action-button" data-theme="ocean">Deep Ocean</button>
+                    <hr style="margin: 10px 0; border: 1px solid #eee;">
+                    <p class="panel-title">Sound Packs</p>
+                    <button class="action-button" data-sound="default">Playful</button>
+                    <button class="action-button" data-sound="arcade">Retro Arcade</button>
+                    <button class="action-button" data-sound="scifi">Sci-Fi</button>
+                    <button class="action-button back-button" data-target="main-menu">Back</button>
+                </div>
+            </div>
+
+            <div class="game-area" id="game-area">
+                <div class="game-info">
+                    <span>Attempts: <b id="attempts-left">10</b></span>
+                    <span id="timer">03:00</span>
+                    <button class="sound-toggle action-button" id="sound-toggle" style="padding: 5px 10px; font-size: 0.8rem;">Sound</button>
+                </div>
+                
+                <div class="history-panels" id="history-panels">
+                    <div class="panel" id="guess-panel">
+                        <h3 class="panel-title">Guess History</h3>
+                        <div class="scroll-box" id="guesses-log"></div>
+                    </div>
+                    <div class="panel" id="clue-panel">
+                        <h3 class="panel-title">Clue Log</h3>
+                        <div class="scroll-box" id="clue-log"></div>
+                    </div>
+                </div>
+
+                <div class="input-area">
+                    <input type="text" id="guess-input" maxlength="4" placeholder="----" pattern="\d*" autofocus>
+                    <button class="action-button" id="submit-guess">Guess</button>
+                </div>
+
+                <div class="game-controls">
+                    <button class="action-button" id="hint-button">Hint (-1)</button>
+                    <button class="action-button" id="main-menu-btn">Main Menu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- End Game Modal -->
+    <div id="end-game-modal" class="modal">
+        <div class="modal-content">
+            <h2 id="modal-title"></h2>
+            <p id="modal-message"></p>
+            <p>The code was: <span id="modal-code"></span></p>
+            <div id="score-display"></div>
+            <button class="action-button" id="modal-restart-button">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const allScreens = document.querySelectorAll('.main-menu, .difficulty-selector, .challenge-selector, .settings-menu, .game-area');
+            const mainMenu = document.getElementById('main-menu');
+            const difficultySelector = document.getElementById('difficulty-selector');
+            const challengeSelector = document.getElementById('challenge-selector');
+            const settingsMenu = document.getElementById('settings-menu');
+            const gameArea = document.getElementById('game-area');
+            const classicGameBtn = document.getElementById('classic-game-btn');
+            const challengeModeBtn = document.getElementById('challenge-mode-btn');
+            const dailyChallengeBtn = document.getElementById('daily-challenge-btn');
+            const settingsBtn = document.getElementById('settings-btn');
+            
+            const container = document.getElementById('container');
+            const headerSubtitle = document.getElementById('header-subtitle');
+            const guessInput = document.getElementById('guess-input');
+            const submitButton = document.getElementById('submit-guess');
+            const guessesLog = document.getElementById('guesses-log');
+            const clueLog = document.getElementById('clue-log');
+            const cluePanel = document.getElementById('clue-panel');
+            const historyPanels = document.getElementById('history-panels');
+            const attemptsLeftSpan = document.getElementById('attempts-left');
+            const mainMenuBtn = document.getElementById('main-menu-btn');
+            const hintButton = document.getElementById('hint-button');
+            const soundToggleButton = document.getElementById('sound-toggle');
+            const timerDisplay = document.getElementById('timer');
+            const backgroundFeedback = document.getElementById('background-feedback');
+            const confettiContainer = document.getElementById('confetti-container');
+            
+            const modal = document.getElementById('end-game-modal');
+            const modalTitle = document.getElementById('modal-title');
+            const modalMessage = document.getElementById('modal-message');
+            const modalCodeSpan = document.getElementById('modal-code');
+            const modalRestartButton = document.getElementById('modal-restart-button');
+            const scoreDisplay = document.getElementById('score-display');
+
+            // --- Game State ---
+            let secretCode = '';
+            let gameActive = false;
+            let soundEnabled = true;
+            let hintUsed = false;
+            let cluePool = [];
+            let knownInfo = {};
+            let score = { wins: 0, losses: 0 };
+            let gameMode = 'classic';
+            let turnCounter = 0;
+            let timerInterval;
+            let audioInitialized = false;
+            let usedCodes = new Set();
+            
+            const difficultySettings = {
+                easy: { name: 'easy', length: 3, attempts: 12 },
+                normal: { name: 'normal', length: 4, attempts: 10 },
+                hard: { name: 'hard', length: 5, attempts: 8 }
+            };
+            let currentDifficulty = difficultySettings.normal;
+
+            // --- Sound Engine ---
+            const soundPacks = {
+                default: {
+                    synth: () => new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.5 } }).toDestination(),
+                    notes: { correct: ['C5', 'E5', 'G5'], win: ['C4', 'E4', 'G4', 'C5'], lose: ['G3', 'E3', 'C3'] }
+                },
+                arcade: {
+                    synth: () => new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'square' }, envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.1 } }).toDestination(),
+                    notes: { correct: ['C6'], win: ['C5', 'E5', 'G5', 'C6'], lose: ['F3', 'E3', 'D3'] }
+                },
+                scifi: {
+                    synth: () => new Tone.PolySynth(Tone.FMSynth, { harmonicity: 3.01, modulationIndex: 10, detune: 0, oscillator: { type: "sine" }, envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.5}, modulation: { type: "square" }, modulationEnvelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.5 } }).toDestination(),
+                    notes: { correct: ['G5'], win: ['C4', 'D#4', 'G4', 'A#4'], lose: ['A2', 'G#2', 'G2'] }
+                }
+            };
+            let currentSoundPack = 'default';
+            let synth;
+
+            const initAudio = () => {
+                if (audioInitialized) return;
+                Tone.start();
+                const savedSoundPack = localStorage.getItem('codeBreakerSoundPack') || 'default';
+                setupSounds(savedSoundPack);
+                const savedSoundEnabled = localStorage.getItem('codeBreakerSoundEnabled');
+                soundEnabled = savedSoundEnabled ? JSON.parse(savedSoundEnabled) : true;
+                if (!soundEnabled) {
+                    Tone.Master.mute = true;
+                }
+                updateSoundButtonText();
+                audioInitialized = true;
+            };
+
+            const setupSounds = (pack = 'default') => {
+                currentSoundPack = pack;
+                if (synth) synth.dispose();
+                synth = soundPacks[pack].synth();
+                localStorage.setItem('codeBreakerSoundPack', pack);
+            };
+
+            const updateSoundButtonText = () => {
+                soundToggleButton.textContent = soundEnabled ? 'Sound ON' : 'Sound OFF';
+            };
+
+            const toggleSound = () => {
+                soundEnabled = !soundEnabled;
+                Tone.Master.mute = !soundEnabled;
+                localStorage.setItem('codeBreakerSoundEnabled', JSON.stringify(soundEnabled));
+                updateSoundButtonText();
+            };
+
+            const playSound = (type) => {
+                if (!soundEnabled || !synth) return;
+                try {
+                    const pack = soundPacks[currentSoundPack];
+                    switch (type) {
+                        case 'guess': synth.triggerAttackRelease('C4', '16n'); break;
+                        case 'correct': synth.triggerAttackRelease(pack.notes.correct, '8n'); break;
+                        case 'wrong': synth.triggerAttackRelease('C3', '8n'); break;
+                        case 'win': synth.triggerAttackRelease(pack.notes.win, '4n'); break;
+                        case 'lose': synth.triggerAttackRelease(pack.notes.lose, '4n'); break;
+                        case 'clue': synth.triggerAttackRelease('A4', '16n'); break;
+                        case 'hint': synth.triggerAttackRelease('F5', '8n'); break;
+                    }
+                } catch (error) { console.error("Tone.js error:", error); }
+            };
+
+            // --- Scoring System ---
+            const loadScore = () => {
+                const savedScore = localStorage.getItem('codeBreakerScore');
+                if (savedScore) score = JSON.parse(savedScore);
+            };
+            const saveScore = () => {
+                localStorage.setItem('codeBreakerScore', JSON.stringify(score));
+            };
+            const updateScoreDisplay = () => {
+                scoreDisplay.textContent = `Wins: ${score.wins} | Losses: ${score.losses}`;
+            };
+            
+            // --- Core Guess Checking ---
+            const checkGuess = (guess, code) => {
+                const guessArr = guess.split('');
+                const codeArr = code.split('');
+                const feedback = new Array(code.length).fill('gray');
+                const codeDigitCounts = {};
+
+                for (let i = 0; i < code.length; i++) {
+                    if (guessArr[i] === codeArr[i]) {
+                        feedback[i] = 'green';
+                        knownInfo.solvedPositions[i] = codeArr[i];
+                        knownInfo.correctDigits.add(codeArr[i]);
+                    } else {
+                        codeDigitCounts[codeArr[i]] = (codeDigitCounts[codeArr[i]] || 0) + 1;
+                    }
+                }
+
+                for (let i = 0; i < code.length; i++) {
+                    if (feedback[i] !== 'green') {
+                        if (codeDigitCounts[guessArr[i]] > 0) {
+                            feedback[i] = 'yellow';
+                            knownInfo.correctDigits.add(guessArr[i]);
+                            codeDigitCounts[guessArr[i]]--;
+                        } else {
+                            knownInfo.incorrectDigits.add(guessArr[i]);
+                        }
+                    }
+                }
+                return feedback;
+            };
+            
+            // --- Clue Generation Logic ---
+            const setupCluePool = (code) => {
+                const codeDigits = code.split('');
+                const allDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+                const wrongDigits = allDigits.filter(d => !codeDigits.includes(d));
+                
+                cluePool = [];
+                
+                // Always add these basic clue types
+                codeDigits.forEach(digit => cluePool.push({ type: 'digit_in', value: digit }));
+                wrongDigits.forEach(digit => cluePool.push({ type: 'digit_out', value: digit }));
+                
+                // Add advanced clues for all difficulties now
+                for(let i=0; i<code.length; i++) {
+                     const parity = parseInt(codeDigits[i]) % 2 === 0 ? 'EVEN' : 'ODD';
+                     cluePool.push({ type: 'parity', value: parity, position: i });
+                }
+
+                const sum = codeDigits.reduce((acc, digit) => acc + parseInt(digit), 0);
+                cluePool.push({ type: 'sum', value: sum });
+                
+                if (code.length > 1) {
+                    const first = parseInt(codeDigits[0]);
+                    const last = parseInt(codeDigits[code.length - 1]);
+                    if (first !== last) {
+                        cluePool.push({ type: 'comparison', value: first > last ? 'greater' : 'less' });
+                    }
+                }
+
+                cluePool = cluePool.sort(() => Math.random() - 0.5);
+                cluePool.unshift({ type: 'initial_rule' });
+            };
+
+            const displayNextClue = (isHint = false) => {
+                if ((cluePool.length === 0 && !isHint) || gameMode === 'mastermind') return;
+
+                let clueFound = false;
+                let clueText = '';
+
+                if (isHint) {
+                    const unknownWrongDigits = [...Array(10).keys()].map(String).filter(d => !secretCode.includes(d) && !knownInfo.incorrectDigits.has(d));
+                    if (unknownWrongDigits.length > 0) {
+                        const digitToReveal = unknownWrongDigits[0];
+                        knownInfo.incorrectDigits.add(digitToReveal);
+                        clueText = `HINT: The digit '${digitToReveal}' is NOT in the code.`;
+                        clueFound = true;
+                    }
+                } else {
+                     while(!clueFound && cluePool.length > 0) {
+                        const clueData = cluePool.shift();
+                        switch(clueData.type) {
+                            case 'initial_rule':
+                                clueText = `All ${currentDifficulty.length} digits are unique.`;
+                                break;
+                            case 'digit_in':
+                                if (!knownInfo.correctDigits.has(clueData.value)) clueText = `The digit '${clueData.value}' is somewhere in the code.`;
+                                break;
+                            case 'digit_out':
+                                if (!knownInfo.incorrectDigits.has(clueData.value)) clueText = `The digit '${clueData.value}' is NOT in the code.`;
+                                break;
+                            case 'parity':
+                                if (knownInfo.solvedPositions[clueData.position] === null) clueText = `The digit at position ${clueData.position + 1} is an ${clueData.value} number.`;
+                                break;
+                            case 'sum':
+                                clueText = `The sum of all digits is ${clueData.value}.`;
+                                break;
+                            case 'comparison':
+                                clueText = `The first digit is ${clueData.value} than the last digit.`;
+                                break;
+                        }
+                        if (clueText) clueFound = true;
+                    }
+                }
+
+                if (clueText) {
+                    const clueElement = document.createElement('div');
+                    clueElement.classList.add('clue-item');
+                    if(isHint) clueElement.classList.add('hint');
+                    clueElement.textContent = clueText;
+                    clueLog.prepend(clueElement);
+                    playSound(isHint ? 'hint' : 'clue');
+                }
+            };
+            
+            // --- Timer Logic ---
+            const startTimer = () => {
+                timerDisplay.style.display = 'block';
+                let timeLeft = 180;
+                timerInterval = setInterval(() => {
+                    timeLeft--;
+                    const minutes = Math.floor(timeLeft / 60);
+                    const seconds = timeLeft % 60;
+                    timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                    if (timeLeft <= 0) {
+                        endGame(false, 'time');
+                    }
+                }, 1000);
+            };
+
+            // --- Game Logic & UI Effects ---
+            const triggerBackgroundPulse = (type) => {
+                backgroundFeedback.className = 'background-feedback';
+                void backgroundFeedback.offsetWidth;
+                backgroundFeedback.classList.add(type);
+            };
+
+            const triggerConfetti = () => {
+                for (let i = 0; i < 50; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.classList.add('confetti');
+                    confetti.style.left = `${Math.random() * 100}vw`;
+                    confetti.style.animationDelay = `${Math.random() * 2}s`;
+                    confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                    confettiContainer.appendChild(confetti);
+                    setTimeout(() => confetti.remove(), 3000);
+                }
+            };
+            
+            const simplePRNG = (seed) => {
+                let state = seed;
+                return () => {
+                    state = (state * 9301 + 49297) % 233280;
+                    return state / 233280;
+                };
+            };
+
+            const generateSecretCode = (length, isDaily = false) => {
+                const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+                let code;
+                let randomFunc = Math.random;
+
+                if (isDaily) {
+                    const today = new Date();
+                    const seed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+                    randomFunc = simplePRNG(seed);
+                }
+                
+                do {
+                    const tempDigits = [...digits];
+                    code = '';
+                    for (let i = 0; i < length; i++) {
+                        code += tempDigits.splice(Math.floor(randomFunc() * tempDigits.length), 1)[0];
+                    }
+                } while (usedCodes.has(code));
+                
+                return code;
+            };
+
+            const startGame = (difficulty, mode = 'classic') => {
+                gameMode = mode;
+                currentDifficulty = difficultySettings[difficulty];
+                secretCode = generateSecretCode(currentDifficulty.length, gameMode === 'daily');
+                usedCodes.add(secretCode);
+                
+                gameActive = true;
+                hintUsed = false;
+                turnCounter = 0;
+                knownInfo = { correctDigits: new Set(), incorrectDigits: new Set(), solvedPositions: new Array(currentDifficulty.length).fill(null) };
+                setupCluePool(secretCode);
+                
+                showScreen('game-area');
+                headerSubtitle.textContent = `Crack the ${currentDifficulty.length}-digit code.`;
+                
+                guessInput.maxLength = currentDifficulty.length;
+                guessInput.placeholder = '-'.repeat(currentDifficulty.length);
+                
+                attemptsLeftSpan.textContent = currentDifficulty.attempts;
+                guessesLog.innerHTML = '';
+                clueLog.innerHTML = '';
+                guessInput.value = '';
+                guessInput.disabled = false;
+                submitButton.disabled = false;
+                hintButton.disabled = false;
+                modal.style.display = 'none';
+                
+                timerDisplay.style.display = 'none';
+                cluePanel.style.display = 'block';
+                historyPanels.style.gridTemplateColumns = '1fr 1fr';
+                if (gameMode === 'timed') startTimer();
+                if (gameMode === 'mastermind') {
+                    cluePanel.style.display = 'none';
+                    historyPanels.style.gridTemplateColumns = '1fr';
+                }
+                
+                displayNextClue();
+                console.log(`New secret code (${difficulty}, ${mode}): ${secretCode}`);
+            };
+
+            const handleGuess = () => {
+                const guess = guessInput.value;
+                if (!gameActive || guess.length !== currentDifficulty.length || !/^\d+$/.test(guess)) {
+                    container.classList.add('shake');
+                    return;
+                }
+                
+                turnCounter++;
+                const feedback = checkGuess(guess, secretCode);
+                displayGuess(guess, feedback);
+                
+                const isWin = feedback.every(f => f === 'green');
+                if (isWin) {
+                    endGame(true);
+                    return;
+                } 
+                
+                let attempts = parseInt(attemptsLeftSpan.textContent) - 1;
+                attemptsLeftSpan.textContent = attempts;
+                
+                if (attempts <= 0) {
+                    endGame(false);
+                    return;
+                }
+
+                if (!isWin) container.classList.add('shake');
+                
+                if (gameMode !== 'minimal' || (gameMode === 'minimal' && turnCounter % 2 === 0)) {
+                    displayNextClue();
+                }
+
+                guessInput.value = '';
+                guessInput.focus();
+            };
+
+            const displayGuess = (guess, feedback) => {
+                const row = document.createElement('div');
+                row.classList.add('guess-row');
+                const digitsContainer = document.createElement('div');
+                digitsContainer.classList.add('guess-digits');
+                const feedbackContainer = document.createElement('div');
+                feedbackContainer.classList.add('guess-feedback');
+
+                guess.split('').forEach((digit, i) => {
+                    const digitSpan = document.createElement('span');
+                    digitSpan.classList.add('guess-digit-item');
+                    digitSpan.textContent = digit;
+                    digitsContainer.appendChild(digitSpan);
+                    const dot = document.createElement('div');
+                    dot.classList.add('dot', feedback[i]);
+                    dot.style.animationDelay = `${i * 0.05}s`;
+                    feedbackContainer.appendChild(dot);
+                });
+                
+                row.appendChild(digitsContainer);
+                row.appendChild(feedbackContainer);
+                guessesLog.prepend(row);
+                
+                if (feedback.includes('green')) {
+                    playSound('correct');
+                    triggerBackgroundPulse('green');
+                } else if (feedback.includes('yellow')) {
+                    playSound('correct');
+                } else {
+                    playSound('wrong');
+                    triggerBackgroundPulse('red');
+                }
+            };
+
+            const endGame = (isWin, reason = '') => {
+                gameActive = false;
+                clearInterval(timerInterval);
+                
+                if (isWin) {
+                    score.wins++;
+                    playSound('win');
+                    triggerConfetti();
+                    headerSubtitle.textContent = "Code Cracked! Generating new code...";
+                    setTimeout(() => {
+                        startGame(currentDifficulty.name, gameMode);
+                    }, 2500);
+                } else {
+                    score.losses++;
+                    guessInput.disabled = true;
+                    submitButton.disabled = true;
+                    hintButton.disabled = true;
+                    modalTitle.textContent = 'Game Over';
+                    if (reason === 'time') modalMessage.textContent = 'You ran out of time!';
+                    else modalMessage.textContent = 'You ran out of attempts.';
+                    playSound('lose');
+                    updateScoreDisplay();
+                    modalCodeSpan.textContent = secretCode;
+                    modal.style.display = 'flex';
+                }
+                saveScore();
+            };
+            
+            const showScreen = (screenId) => {
+                allScreens.forEach(screen => screen.style.display = 'none');
+                document.getElementById(screenId).style.display = 'flex';
+            };
+            
+            const applyTheme = (themeName) => {
+                document.body.dataset.theme = themeName;
+                localStorage.setItem('codeBreakerTheme', themeName);
+            };
+            
+            const resetToMenu = () => {
+                modal.style.display = 'none';
+                gameActive = false;
+                clearInterval(timerInterval);
+                usedCodes.clear();
+                showScreen('main-menu');
+            }
+
+            // --- Event Listeners ---
+            document.body.addEventListener('click', initAudio, { once: true });
+
+            classicGameBtn.addEventListener('click', () => showScreen('difficulty-selector'));
+            challengeModeBtn.addEventListener('click', () => showScreen('challenge-selector'));
+            settingsBtn.addEventListener('click', () => showScreen('settings-menu'));
+            
+            dailyChallengeBtn.addEventListener('click', () => {
+                const today = new Date().toDateString();
+                const lastPlayed = localStorage.getItem('dailyChallengeCompleted');
+                if (today === lastPlayed) {
+                    alert("You've already completed the Daily Challenge today! Come back tomorrow.");
+                } else {
+                    startGame('normal', 'daily');
+                }
+            });
+
+            document.querySelectorAll('.back-button').forEach(btn => {
+                btn.addEventListener('click', () => showScreen(btn.dataset.target));
+            });
+
+            difficultySelector.addEventListener('click', (e) => {
+                if (e.target.matches('[data-difficulty]')) {
+                    const difficulty = e.target.dataset.difficulty;
+                    currentDifficulty = { ...difficultySettings[difficulty], name: difficulty };
+                    startGame(difficulty, 'classic');
+                }
+            });
+            challengeSelector.addEventListener('click', (e) => {
+                if (e.target.matches('[data-mode]')) {
+                    const mode = e.target.dataset.mode;
+                    currentDifficulty = { ...difficultySettings.normal, name: 'normal' };
+                    startGame('normal', mode);
+                }
+            });
+            settingsMenu.addEventListener('click', (e) => {
+                if (e.target.matches('[data-theme]')) applyTheme(e.target.dataset.theme);
+                if (e.target.matches('[data-sound]')) setupSounds(e.target.dataset.sound);
+            });
+
+            submitButton.addEventListener('click', handleGuess);
+            guessInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') handleGuess();
+            });
+            hintButton.addEventListener('click', () => {
+                if (!gameActive || hintUsed) return;
+                let attempts = parseInt(attemptsLeftSpan.textContent);
+                if (attempts <= 1) return;
+
+                hintUsed = true;
+                hintButton.disabled = true;
+                attemptsLeftSpan.textContent = attempts - 1;
+                displayNextClue(true);
+            });
+            mainMenuBtn.addEventListener('click', resetToMenu);
+            modalRestartButton.addEventListener('click', resetToMenu);
+            soundToggleButton.addEventListener('click', toggleSound);
+            container.addEventListener('animationend', () => {
+                container.classList.remove('shake');
+            });
+
+            // --- Initial Setup ---
+            loadScore();
+            const savedTheme = localStorage.getItem('codeBreakerTheme') || 'default';
+            applyTheme(savedTheme);
+            showScreen('main-menu');
+        });
+    </script>
+</body>
+</html>
